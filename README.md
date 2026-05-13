@@ -9,7 +9,7 @@ The script supports two batch types:
 
 Generated files include a shared timestamp in the filenames, MODS titles, and image annotations so repeated demos do not reuse the same filenames. Simple-object filenames use dashes and no underscores. Parent-child child filenames use the Workshop convention of exactly one underscore plus a numeric child order.
 
-The generated MODS files include the title and resource type required by the Workshop staging validator.
+The generated image-level MODS files include the title, resource type, and an `image_accessibility_alt_text` note required for staged image metadata. Parent book MODS does not include that note. Image notes include the timestamp and page/image context while staying under 250 characters.
 
 ## Usage
 

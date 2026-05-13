@@ -3,6 +3,7 @@ import logging
 import os
 from datetime import datetime
 from pathlib import Path
+from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 
 from PIL import Image, ImageDraw, ImageFont
@@ -26,6 +27,7 @@ SIMPLE_BATCH_TYPE = 'simple'
 PARENT_CHILD_BATCH_TYPE = 'parent-child'
 VALID_BATCH_TYPES = (SIMPLE_BATCH_TYPE, PARENT_CHILD_BATCH_TYPE)
 TITLE_PADDING = 12
+ALT_TEXT_NOTE_TYPE = 'image_accessibility_alt_text'
 
 
 def parse_args() -> argparse.Namespace:
@@ -97,6 +99,15 @@ def build_item_title(run_id: str, item_number: int) -> str:
     return title
 
 
+def build_item_alt_text(run_id: str, item_number: int) -> str:
+    """
+    Builds image accessibility alt text for a simple demo object.
+    Called by: create_simple_demo_batch()
+    """
+    alt_text = f'Lincoln demo image {item_number} generated for staging batch {run_id}.'
+    return alt_text
+
+
 def build_parent_title(run_id: str) -> str:
     """
     Builds the parent title used in a parent-child demo batch.
@@ -115,21 +126,56 @@ def build_child_title(run_id: str, item_number: int) -> str:
     return title
 
 
-def build_mods_xml(title: str, resource_type: str) -> str:
+def build_child_alt_text(run_id: str, item_number: int) -> str:
+    """
+    Builds image accessibility alt text for a child page demo object.
+    Called by: create_parent_child_demo_batch()
+    """
+    alt_text = f'Lincoln demo book page {item_number} generated for staging batch {run_id}.'
+    return alt_text
+
+
+def build_mods_xml(title: str, resource_type: str, alt_text: str | None) -> str:
     """
     Builds minimal MODS XML accepted by the BDR Workshop staging validator.
-    Called by: write_demo_item()
+    Called by: write_image_mods_pair() and create_parent_child_demo_batch()
     """
     escaped_title = escape(title)
     escaped_resource_type = escape(resource_type)
+    note_xml = ''
+    if alt_text is not None:
+        escaped_alt_text = escape(alt_text[:249])
+        note_xml = f'<mods:note type="{ALT_TEXT_NOTE_TYPE}">{escaped_alt_text}</mods:note>\n'
     xml = f'''<mods:mods xmlns:mods="http://www.loc.gov/mods/v3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <mods:titleInfo>
   <mods:title>{escaped_title}</mods:title>
 </mods:titleInfo>
 <mods:typeOfResource authority="primo">{escaped_resource_type}</mods:typeOfResource>
-</mods:mods>
+{note_xml}</mods:mods>
 '''
     return xml
+
+
+def validate_xml(xml: str) -> None:
+    """
+    Checks that generated XML is well formed.
+    Called by: write_mods_file()
+    """
+    try:
+        ElementTree.fromstring(xml)
+    except ElementTree.ParseError as error:
+        msg = f'generated MODS XML is not well formed: {error}'
+        raise ValueError(msg) from error
+
+
+def write_mods_file(mods_path: Path, title: str, resource_type: str, alt_text: str | None) -> None:
+    """
+    Writes a MODS file after checking that the generated XML is well formed.
+    Called by: write_image_mods_pair() and create_parent_child_demo_batch()
+    """
+    mods_xml = build_mods_xml(title=title, resource_type=resource_type, alt_text=alt_text)
+    validate_xml(mods_xml)
+    mods_path.write_text(mods_xml, encoding='utf8')
 
 
 def write_image_with_title(image_path: Path, title: str) -> None:
@@ -160,7 +206,7 @@ def write_image_with_title(image_path: Path, title: str) -> None:
     image.save(image_path, format=OUTPUT_IMAGE_FORMAT, compression='raw')
 
 
-def write_image_mods_pair(output_dir: Path, base_name: str, title: str) -> list[Path]:
+def write_image_mods_pair(output_dir: Path, base_name: str, title: str, alt_text: str) -> list[Path]:
     """
     Writes one image file and its matching MODS metadata file.
     Called by: create_simple_demo_batch() and create_parent_child_demo_batch()
@@ -169,7 +215,7 @@ def write_image_mods_pair(output_dir: Path, base_name: str, title: str) -> list[
     mods_path = output_dir / f'{base_name}.mods'
 
     write_image_with_title(image_path=image_path, title=title)
-    mods_path.write_text(build_mods_xml(title=title, resource_type=IMAGE_RESOURCE_TYPE), encoding='utf8')
+    write_mods_file(mods_path=mods_path, title=title, resource_type=IMAGE_RESOURCE_TYPE, alt_text=alt_text)
 
     written_paths = [image_path, mods_path]
     return written_paths
@@ -186,7 +232,8 @@ def create_simple_demo_batch(output_dir: Path, run_id: str) -> list[Path]:
     written_paths: list[Path] = []
     for item_number, base_name in enumerate(base_names, start=1):
         title = build_item_title(run_id=run_id, item_number=item_number)
-        written_paths.extend(write_image_mods_pair(output_dir=output_dir, base_name=base_name, title=title))
+        alt_text = build_item_alt_text(run_id=run_id, item_number=item_number)
+        written_paths.extend(write_image_mods_pair(output_dir=output_dir, base_name=base_name, title=title, alt_text=alt_text))
 
     return written_paths
 
@@ -199,16 +246,19 @@ def create_parent_child_demo_batch(output_dir: Path, run_id: str) -> list[Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     parent_base_name = build_parent_base_name(run_id=run_id)
     parent_mods_path = output_dir / f'{parent_base_name}.mods'
-    parent_mods_path.write_text(
-        build_mods_xml(title=build_parent_title(run_id=run_id), resource_type=PARENT_RESOURCE_TYPE),
-        encoding='utf8',
+    write_mods_file(
+        mods_path=parent_mods_path,
+        title=build_parent_title(run_id=run_id),
+        resource_type=PARENT_RESOURCE_TYPE,
+        alt_text=None,
     )
 
     written_paths: list[Path] = [parent_mods_path]
     child_base_names = build_child_base_names(parent_base_name=parent_base_name)
     for item_number, base_name in enumerate(child_base_names, start=1):
         title = build_child_title(run_id=run_id, item_number=item_number)
-        written_paths.extend(write_image_mods_pair(output_dir=output_dir, base_name=base_name, title=title))
+        alt_text = build_child_alt_text(run_id=run_id, item_number=item_number)
+        written_paths.extend(write_image_mods_pair(output_dir=output_dir, base_name=base_name, title=title, alt_text=alt_text))
 
     return written_paths
 

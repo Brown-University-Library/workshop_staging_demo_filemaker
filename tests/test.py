@@ -6,6 +6,7 @@ from xml.etree import ElementTree
 from PIL import Image
 
 from main import (
+    ALT_TEXT_NOTE_TYPE,
     DEMO_ITEM_COUNT,
     IMAGE_RESOURCE_TYPE,
     OUTPUT_IMAGE_EXTENSION,
@@ -13,17 +14,33 @@ from main import (
     SOURCE_IMAGE_PATH,
     PARENT_RESOURCE_TYPE,
     build_child_base_names,
+    build_child_alt_text,
     build_child_title,
+    build_item_alt_text,
     build_item_base_names,
     build_item_title,
     build_mods_xml,
     build_parent_base_name,
     build_parent_title,
     create_demo_batch,
+    validate_xml,
 )
 
 
 class TestMain(unittest.TestCase):
+    def get_mods_note_text(self, mods_xml: str) -> str | None:
+        """
+        Gets the image accessibility note from MODS XML.
+        Called by: test methods
+        """
+        mods_root = ElementTree.fromstring(mods_xml)
+        namespace = {'mods': 'http://www.loc.gov/mods/v3'}
+        note_text = None
+        for note in mods_root.findall('mods:note', namespaces=namespace):
+            if note.attrib.get('type') == ALT_TEXT_NOTE_TYPE:
+                note_text = note.text
+        return note_text
+
     def test_build_item_base_names_returns_two_staging_safe_names(self) -> None:
         """
         Checks that generated base names are unique and staging-safe.
@@ -46,15 +63,32 @@ class TestMain(unittest.TestCase):
         """
         Checks that MODS XML contains a title and valid resource type.
         """
-        mods_xml = build_mods_xml(title='A & B', resource_type=IMAGE_RESOURCE_TYPE)
+        mods_xml = build_mods_xml(title='A & B', resource_type=IMAGE_RESOURCE_TYPE, alt_text='The image description.')
         mods_root = ElementTree.fromstring(mods_xml)
         namespace = {'mods': 'http://www.loc.gov/mods/v3'}
 
         title = mods_root.findtext('mods:titleInfo/mods:title', namespaces=namespace)
         resource_type = mods_root.findtext('mods:typeOfResource', namespaces=namespace)
+        note_text = self.get_mods_note_text(mods_xml)
 
         self.assertEqual('A & B', title)
         self.assertEqual(IMAGE_RESOURCE_TYPE, resource_type)
+        self.assertEqual('The image description.', note_text)
+
+    def test_validate_xml_accepts_well_formed_mods(self) -> None:
+        """
+        Checks that well-formed generated MODS XML passes validation.
+        """
+        mods_xml = build_mods_xml(title='Title', resource_type=IMAGE_RESOURCE_TYPE, alt_text='The image description.')
+
+        validate_xml(mods_xml)
+
+    def test_validate_xml_rejects_bad_xml(self) -> None:
+        """
+        Checks that malformed XML raises a useful error.
+        """
+        with self.assertRaisesRegex(ValueError, 'generated MODS XML is not well formed'):
+            validate_xml('<mods:mods><mods:titleInfo></mods:mods>')
 
     def test_build_item_title_contains_run_id(self) -> None:
         """
@@ -63,6 +97,19 @@ class TestMain(unittest.TestCase):
         title = build_item_title(run_id='20260513123456', item_number=2)
 
         self.assertEqual('Lincoln staging demo 20260513123456 image 2', title)
+
+    def test_build_alt_text_entries_contain_run_id_and_stay_short(self) -> None:
+        """
+        Checks that MODS note text includes context and stays under 250 characters.
+        """
+        alt_text_values = [
+            build_item_alt_text(run_id='20260513123456', item_number=1),
+            build_child_alt_text(run_id='20260513123456', item_number=2),
+        ]
+
+        for alt_text in alt_text_values:
+            self.assertIn('20260513123456', alt_text)
+            self.assertLess(len(alt_text), 250)
 
     def test_build_parent_child_names_returns_valid_staging_names(self) -> None:
         """
@@ -102,7 +149,11 @@ class TestMain(unittest.TestCase):
                 self.assertTrue(mods_path.exists())
                 self.assertGreater(image_path.stat().st_size, 0)
                 self.assertNotEqual(SOURCE_IMAGE_PATH.read_bytes(), image_path.read_bytes())
-                self.assertIn(f'Lincoln staging demo 20260513123456 image {item_number}', mods_path.read_text(encoding='utf8'))
+                mods_xml = mods_path.read_text(encoding='utf8')
+                note_text = self.get_mods_note_text(mods_xml)
+                self.assertIn(f'Lincoln staging demo 20260513123456 image {item_number}', mods_xml)
+                self.assertEqual(build_item_alt_text(run_id='20260513123456', item_number=item_number), note_text)
+                self.assertLess(len(note_text), 250)
                 with Image.open(image_path) as image:
                     self.assertEqual(OUTPUT_IMAGE_FORMAT, image.format)
 
@@ -121,6 +172,7 @@ class TestMain(unittest.TestCase):
             self.assertTrue(parent_mods_path.exists())
             self.assertIn(build_parent_title(run_id='20260513123456'), parent_mods_xml)
             self.assertIn(PARENT_RESOURCE_TYPE, parent_mods_xml)
+            self.assertIsNone(self.get_mods_note_text(parent_mods_xml))
 
             for item_number in range(1, DEMO_ITEM_COUNT + 1):
                 base_name = f'lincoln-book-20260513123456_{item_number:02}'
@@ -130,7 +182,11 @@ class TestMain(unittest.TestCase):
 
                 self.assertTrue(image_path.exists())
                 self.assertTrue(mods_path.exists())
-                self.assertIn(child_title, mods_path.read_text(encoding='utf8'))
+                mods_xml = mods_path.read_text(encoding='utf8')
+                note_text = self.get_mods_note_text(mods_xml)
+                self.assertIn(child_title, mods_xml)
+                self.assertEqual(build_child_alt_text(run_id='20260513123456', item_number=item_number), note_text)
+                self.assertLess(len(note_text), 250)
                 self.assertNotEqual(SOURCE_IMAGE_PATH.read_bytes(), image_path.read_bytes())
                 with Image.open(image_path) as image:
                     self.assertEqual(OUTPUT_IMAGE_FORMAT, image.format)
