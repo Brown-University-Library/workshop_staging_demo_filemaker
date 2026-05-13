@@ -1,16 +1,66 @@
+import tempfile
 import unittest
+from pathlib import Path
+from xml.etree import ElementTree
 
-from main import sum_two_numbers
+from PIL import Image
+
+from main import DEMO_ITEM_COUNT, RESOURCE_TYPE, SOURCE_IMAGE_PATH, build_item_base_names, build_mods_xml, create_demo_batch
 
 
 class TestMain(unittest.TestCase):
-    def test_sum_two_numbers_returns_total(self) -> None:
+    def test_build_item_base_names_returns_three_staging_safe_names(self) -> None:
         """
-        Checks that two numbers are summed.
+        Checks that generated base names are unique and staging-safe.
         """
-        total = sum_two_numbers(2, 3)
+        base_names = build_item_base_names(run_id='20260513_123456')
 
-        self.assertEqual(5, total)
+        self.assertEqual(DEMO_ITEM_COUNT, len(base_names))
+        self.assertEqual(
+            [
+                'lincoln_demo_20260513_123456_01',
+                'lincoln_demo_20260513_123456_02',
+                'lincoln_demo_20260513_123456_03',
+            ],
+            base_names,
+        )
+
+    def test_build_mods_xml_contains_title_and_resource_type(self) -> None:
+        """
+        Checks that MODS XML contains a title and valid resource type.
+        """
+        mods_xml = build_mods_xml(title='A & B', resource_type=RESOURCE_TYPE)
+        mods_root = ElementTree.fromstring(mods_xml)
+        namespace = {'mods': 'http://www.loc.gov/mods/v3'}
+
+        title = mods_root.findtext('mods:titleInfo/mods:title', namespaces=namespace)
+        resource_type = mods_root.findtext('mods:typeOfResource', namespaces=namespace)
+
+        self.assertEqual('A & B', title)
+        self.assertEqual(RESOURCE_TYPE, resource_type)
+
+    def test_create_demo_batch_writes_matching_images_and_mods(self) -> None:
+        """
+        Checks that a demo batch has three JPG files and three matching MODS files.
+        """
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            output_dir = Path(tmp_dir) / 'demo_batch'
+
+            written_paths = create_demo_batch(output_dir=output_dir, run_id='20260513_123456')
+
+            self.assertEqual(DEMO_ITEM_COUNT * 2, len(written_paths))
+            for item_number in range(1, DEMO_ITEM_COUNT + 1):
+                base_name = f'lincoln_demo_20260513_123456_{item_number:02}'
+                image_path = output_dir / f'{base_name}.jpg'
+                mods_path = output_dir / f'{base_name}.mods'
+
+                self.assertTrue(image_path.exists())
+                self.assertTrue(mods_path.exists())
+                self.assertGreater(image_path.stat().st_size, 0)
+                self.assertNotEqual(SOURCE_IMAGE_PATH.read_bytes(), image_path.read_bytes())
+                self.assertIn(f'Lincoln staging demo image {item_number}', mods_path.read_text(encoding='utf8'))
+                with Image.open(image_path) as image:
+                    self.assertEqual('JPEG', image.format)
 
 
 if __name__ == '__main__':
