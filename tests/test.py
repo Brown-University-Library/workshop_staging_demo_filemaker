@@ -19,7 +19,7 @@ from main import (
 
 
 class TestMain(unittest.TestCase):
-    def test_build_item_base_names_returns_three_staging_safe_names(self) -> None:
+    def test_build_item_base_names_returns_two_staging_safe_names(self) -> None:
         """
         Checks that generated base names are unique and staging-safe.
         """
@@ -30,7 +30,6 @@ class TestMain(unittest.TestCase):
             [
                 'lincoln-demo-20260513123456-01',
                 'lincoln-demo-20260513123456-02',
-                'lincoln-demo-20260513123456-03',
             ],
             base_names,
         )
@@ -62,7 +61,7 @@ class TestMain(unittest.TestCase):
 
     def test_create_demo_batch_writes_matching_images_and_mods(self) -> None:
         """
-        Checks that a demo batch has three TIFF files and three matching MODS files.
+        Checks that a demo batch has two TIFF files and two matching MODS files.
         """
         with tempfile.TemporaryDirectory() as tmp_dir:
             output_dir = Path(tmp_dir) / 'demo_batch'

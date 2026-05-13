@@ -19,7 +19,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 SOURCE_IMAGE_PATH = SCRIPT_DIR / 'lib' / 'lincoln_25k.tif'
 OUTPUT_IMAGE_EXTENSION = 'tif'
 OUTPUT_IMAGE_FORMAT = 'TIFF'
-DEMO_ITEM_COUNT = 3
+DEMO_ITEM_COUNT = 2
 RESOURCE_TYPE = 'images'
 TITLE_PADDING = 12
 
