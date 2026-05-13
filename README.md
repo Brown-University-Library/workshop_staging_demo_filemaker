@@ -1,4 +1,4 @@
-# BDR Workshop Staging Demo Script
+# Workshop Staging Demo Filemaker
 
 Creates small batches of files for demonstrating the BDR Workshop staging upload flow.
 

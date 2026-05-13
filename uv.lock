@@ -48,7 +48,7 @@ wheels = [
 ]
 
 [[package]]
-name = "create-workshop-staging-artifacts"
+name = "workshop-staging-demo-filemaker"
 version = "0.0.0"
 source = { virtual = "." }
 dependencies = [

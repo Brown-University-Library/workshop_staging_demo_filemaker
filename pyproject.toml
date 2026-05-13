@@ -1,5 +1,5 @@
 [project]
-name = "create-workshop-staging-artifacts"
+name = "workshop-staging-demo-filemaker"
 version = "0.0.0"
 description = "Creates BDR Workshop staging demo artifacts."
 readme = "coming"
