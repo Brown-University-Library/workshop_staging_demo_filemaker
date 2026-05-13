@@ -16,7 +16,9 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SOURCE_IMAGE_PATH = SCRIPT_DIR / 'lib' / 'lincoln_25k.jpg'
+SOURCE_IMAGE_PATH = SCRIPT_DIR / 'lib' / 'lincoln_25k.tif'
+OUTPUT_IMAGE_EXTENSION = 'tif'
+OUTPUT_IMAGE_FORMAT = 'TIFF'
 DEMO_ITEM_COUNT = 3
 RESOURCE_TYPE = 'images'
 TITLE_PADDING = 12
@@ -34,7 +36,7 @@ def parse_args() -> argparse.Namespace:
         '--output-dir',
         required=True,
         type=Path,
-        help='Directory where the generated JPG and MODS files should be written.',
+        help='Directory where the generated TIFF and MODS files should be written.',
     )
     args = parser.parse_args()
     return args
@@ -45,7 +47,7 @@ def build_run_id() -> str:
     Builds a timestamp identifier for filenames generated in one script run.
     Called by: main()
     """
-    run_id = datetime.now().strftime('%Y%m%d_%H%M%S')
+    run_id = datetime.now().strftime('%Y%m%d%H%M%S')
     return run_id
 
 
@@ -54,7 +56,7 @@ def build_item_base_names(run_id: str) -> list[str]:
     Builds staging-safe base names for demo objects.
     Called by: main()
     """
-    base_names = [f'lincoln_demo_{run_id}_{index:02}' for index in range(1, DEMO_ITEM_COUNT + 1)]
+    base_names = [f'lincolndemo{run_id}{index:02}' for index in range(1, DEMO_ITEM_COUNT + 1)]
     return base_names
 
 
@@ -100,7 +102,7 @@ def write_image_with_title(image_path: Path, title: str) -> None:
         fill=(0, 0, 0),
         font=font,
     )
-    image.save(image_path, format='JPEG', quality=95)
+    image.save(image_path, format=OUTPUT_IMAGE_FORMAT, compression='raw')
 
 
 def write_demo_item(output_dir: Path, base_name: str, item_number: int) -> list[Path]:
@@ -108,7 +110,7 @@ def write_demo_item(output_dir: Path, base_name: str, item_number: int) -> list[
     Writes one image file and its matching MODS metadata file.
     Called by: create_demo_batch()
     """
-    image_path = output_dir / f'{base_name}.jpg'
+    image_path = output_dir / f'{base_name}.{OUTPUT_IMAGE_EXTENSION}'
     mods_path = output_dir / f'{base_name}.mods'
     title = f'Lincoln staging demo image {item_number}'
 

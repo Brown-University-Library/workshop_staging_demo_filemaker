@@ -5,7 +5,16 @@ from xml.etree import ElementTree
 
 from PIL import Image
 
-from main import DEMO_ITEM_COUNT, RESOURCE_TYPE, SOURCE_IMAGE_PATH, build_item_base_names, build_mods_xml, create_demo_batch
+from main import (
+    DEMO_ITEM_COUNT,
+    OUTPUT_IMAGE_EXTENSION,
+    OUTPUT_IMAGE_FORMAT,
+    RESOURCE_TYPE,
+    SOURCE_IMAGE_PATH,
+    build_item_base_names,
+    build_mods_xml,
+    create_demo_batch,
+)
 
 
 class TestMain(unittest.TestCase):
@@ -13,17 +22,19 @@ class TestMain(unittest.TestCase):
         """
         Checks that generated base names are unique and staging-safe.
         """
-        base_names = build_item_base_names(run_id='20260513_123456')
+        base_names = build_item_base_names(run_id='20260513123456')
 
         self.assertEqual(DEMO_ITEM_COUNT, len(base_names))
         self.assertEqual(
             [
-                'lincoln_demo_20260513_123456_01',
-                'lincoln_demo_20260513_123456_02',
-                'lincoln_demo_20260513_123456_03',
+                'lincolndemo2026051312345601',
+                'lincolndemo2026051312345602',
+                'lincolndemo2026051312345603',
             ],
             base_names,
         )
+        for base_name in base_names:
+            self.assertNotIn('_', base_name)
 
     def test_build_mods_xml_contains_title_and_resource_type(self) -> None:
         """
@@ -41,17 +52,17 @@ class TestMain(unittest.TestCase):
 
     def test_create_demo_batch_writes_matching_images_and_mods(self) -> None:
         """
-        Checks that a demo batch has three JPG files and three matching MODS files.
+        Checks that a demo batch has three TIFF files and three matching MODS files.
         """
         with tempfile.TemporaryDirectory() as tmp_dir:
             output_dir = Path(tmp_dir) / 'demo_batch'
 
-            written_paths = create_demo_batch(output_dir=output_dir, run_id='20260513_123456')
+            written_paths = create_demo_batch(output_dir=output_dir, run_id='20260513123456')
 
             self.assertEqual(DEMO_ITEM_COUNT * 2, len(written_paths))
             for item_number in range(1, DEMO_ITEM_COUNT + 1):
-                base_name = f'lincoln_demo_20260513_123456_{item_number:02}'
-                image_path = output_dir / f'{base_name}.jpg'
+                base_name = f'lincolndemo20260513123456{item_number:02}'
+                image_path = output_dir / f'{base_name}.{OUTPUT_IMAGE_EXTENSION}'
                 mods_path = output_dir / f'{base_name}.mods'
 
                 self.assertTrue(image_path.exists())
@@ -60,7 +71,7 @@ class TestMain(unittest.TestCase):
                 self.assertNotEqual(SOURCE_IMAGE_PATH.read_bytes(), image_path.read_bytes())
                 self.assertIn(f'Lincoln staging demo image {item_number}', mods_path.read_text(encoding='utf8'))
                 with Image.open(image_path) as image:
-                    self.assertEqual('JPEG', image.format)
+                    self.assertEqual(OUTPUT_IMAGE_FORMAT, image.format)
 
 
 if __name__ == '__main__':
