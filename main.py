@@ -56,8 +56,17 @@ def build_item_base_names(run_id: str) -> list[str]:
     Builds staging-safe base names for demo objects.
     Called by: main()
     """
-    base_names = [f'lincolndemo{run_id}{index:02}' for index in range(1, DEMO_ITEM_COUNT + 1)]
+    base_names = [f'lincoln-demo-{run_id}-{index:02}' for index in range(1, DEMO_ITEM_COUNT + 1)]
     return base_names
+
+
+def build_item_title(run_id: str, item_number: int) -> str:
+    """
+    Builds the title used in each demo object's image and MODS.
+    Called by: write_demo_item()
+    """
+    title = f'Lincoln staging demo {run_id} image {item_number}'
+    return title
 
 
 def build_mods_xml(title: str, resource_type: str) -> str:
@@ -105,14 +114,14 @@ def write_image_with_title(image_path: Path, title: str) -> None:
     image.save(image_path, format=OUTPUT_IMAGE_FORMAT, compression='raw')
 
 
-def write_demo_item(output_dir: Path, base_name: str, item_number: int) -> list[Path]:
+def write_demo_item(output_dir: Path, base_name: str, run_id: str, item_number: int) -> list[Path]:
     """
     Writes one image file and its matching MODS metadata file.
     Called by: create_demo_batch()
     """
     image_path = output_dir / f'{base_name}.{OUTPUT_IMAGE_EXTENSION}'
     mods_path = output_dir / f'{base_name}.mods'
-    title = f'Lincoln staging demo image {item_number}'
+    title = build_item_title(run_id=run_id, item_number=item_number)
 
     write_image_with_title(image_path=image_path, title=title)
     mods_path.write_text(build_mods_xml(title=title, resource_type=RESOURCE_TYPE), encoding='utf8')
@@ -131,7 +140,7 @@ def create_demo_batch(output_dir: Path, run_id: str) -> list[Path]:
 
     written_paths: list[Path] = []
     for item_number, base_name in enumerate(base_names, start=1):
-        written_paths.extend(write_demo_item(output_dir=output_dir, base_name=base_name, item_number=item_number))
+        written_paths.extend(write_demo_item(output_dir=output_dir, base_name=base_name, run_id=run_id, item_number=item_number))
 
     return written_paths
 

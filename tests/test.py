@@ -12,6 +12,7 @@ from main import (
     RESOURCE_TYPE,
     SOURCE_IMAGE_PATH,
     build_item_base_names,
+    build_item_title,
     build_mods_xml,
     create_demo_batch,
 )
@@ -27,14 +28,15 @@ class TestMain(unittest.TestCase):
         self.assertEqual(DEMO_ITEM_COUNT, len(base_names))
         self.assertEqual(
             [
-                'lincolndemo2026051312345601',
-                'lincolndemo2026051312345602',
-                'lincolndemo2026051312345603',
+                'lincoln-demo-20260513123456-01',
+                'lincoln-demo-20260513123456-02',
+                'lincoln-demo-20260513123456-03',
             ],
             base_names,
         )
         for base_name in base_names:
             self.assertNotIn('_', base_name)
+            self.assertIn('-', base_name)
 
     def test_build_mods_xml_contains_title_and_resource_type(self) -> None:
         """
@@ -50,6 +52,14 @@ class TestMain(unittest.TestCase):
         self.assertEqual('A & B', title)
         self.assertEqual(RESOURCE_TYPE, resource_type)
 
+    def test_build_item_title_contains_run_id(self) -> None:
+        """
+        Checks that each demo title includes the run timestamp.
+        """
+        title = build_item_title(run_id='20260513123456', item_number=2)
+
+        self.assertEqual('Lincoln staging demo 20260513123456 image 2', title)
+
     def test_create_demo_batch_writes_matching_images_and_mods(self) -> None:
         """
         Checks that a demo batch has three TIFF files and three matching MODS files.
@@ -61,7 +71,7 @@ class TestMain(unittest.TestCase):
 
             self.assertEqual(DEMO_ITEM_COUNT * 2, len(written_paths))
             for item_number in range(1, DEMO_ITEM_COUNT + 1):
-                base_name = f'lincolndemo20260513123456{item_number:02}'
+                base_name = f'lincoln-demo-20260513123456-{item_number:02}'
                 image_path = output_dir / f'{base_name}.{OUTPUT_IMAGE_EXTENSION}'
                 mods_path = output_dir / f'{base_name}.mods'
 
@@ -69,7 +79,7 @@ class TestMain(unittest.TestCase):
                 self.assertTrue(mods_path.exists())
                 self.assertGreater(image_path.stat().st_size, 0)
                 self.assertNotEqual(SOURCE_IMAGE_PATH.read_bytes(), image_path.read_bytes())
-                self.assertIn(f'Lincoln staging demo image {item_number}', mods_path.read_text(encoding='utf8'))
+                self.assertIn(f'Lincoln staging demo 20260513123456 image {item_number}', mods_path.read_text(encoding='utf8'))
                 with Image.open(image_path) as image:
                     self.assertEqual(OUTPUT_IMAGE_FORMAT, image.format)
 

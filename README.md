@@ -6,7 +6,8 @@ Each run writes three independent demo objects into the requested output directo
 
 - one TIFF generated from `lib/lincoln_25k.tif` with the MODS title displayed in the image
 - one matching `.mods` metadata file
-- a shared timestamp in the base filename so repeated demos do not reuse the same filenames
+- dash-separated base filenames with a shared timestamp so repeated demos do not reuse the same filenames
+- the same timestamp in each MODS title and image annotation
 - no underscores, so the Workshop treats each file pair as a simple object rather than a parent/child object
 
 The generated MODS files include the title and `images` resource type required by the Workshop staging validator.
