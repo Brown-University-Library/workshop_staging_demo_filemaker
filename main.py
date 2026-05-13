@@ -20,7 +20,11 @@ SOURCE_IMAGE_PATH = SCRIPT_DIR / 'lib' / 'lincoln_25k.tif'
 OUTPUT_IMAGE_EXTENSION = 'tif'
 OUTPUT_IMAGE_FORMAT = 'TIFF'
 DEMO_ITEM_COUNT = 2
-RESOURCE_TYPE = 'images'
+IMAGE_RESOURCE_TYPE = 'images'
+PARENT_RESOURCE_TYPE = 'books'
+SIMPLE_BATCH_TYPE = 'simple'
+PARENT_CHILD_BATCH_TYPE = 'parent-child'
+VALID_BATCH_TYPES = (SIMPLE_BATCH_TYPE, PARENT_CHILD_BATCH_TYPE)
 TITLE_PADDING = 12
 
 
@@ -30,13 +34,19 @@ def parse_args() -> argparse.Namespace:
     Called by: main()
     """
     parser = argparse.ArgumentParser(
-        description='Creates a three-item BDR Workshop staging demo batch.',
+        description='Creates a BDR Workshop staging demo batch.',
     )
     parser.add_argument(
         '--output-dir',
         required=True,
         type=Path,
         help='Directory where the generated TIFF and MODS files should be written.',
+    )
+    parser.add_argument(
+        '--type',
+        required=True,
+        choices=VALID_BATCH_TYPES,
+        help='Type of staging demo batch to create.',
     )
     args = parser.parse_args()
     return args
@@ -60,12 +70,48 @@ def build_item_base_names(run_id: str) -> list[str]:
     return base_names
 
 
+def build_parent_base_name(run_id: str) -> str:
+    """
+    Builds the parent FileGroup base name for a parent-child demo batch.
+    Called by: create_parent_child_demo_batch()
+    """
+    base_name = f'lincoln-book-{run_id}'
+    return base_name
+
+
+def build_child_base_names(parent_base_name: str) -> list[str]:
+    """
+    Builds staging-safe child base names for a parent-child demo batch.
+    Called by: create_parent_child_demo_batch()
+    """
+    base_names = [f'{parent_base_name}_{index:02}' for index in range(1, DEMO_ITEM_COUNT + 1)]
+    return base_names
+
+
 def build_item_title(run_id: str, item_number: int) -> str:
     """
     Builds the title used in each demo object's image and MODS.
     Called by: write_demo_item()
     """
     title = f'Lincoln staging demo {run_id} image {item_number}'
+    return title
+
+
+def build_parent_title(run_id: str) -> str:
+    """
+    Builds the parent title used in a parent-child demo batch.
+    Called by: create_parent_child_demo_batch()
+    """
+    title = f'Lincoln staging demo {run_id} book'
+    return title
+
+
+def build_child_title(run_id: str, item_number: int) -> str:
+    """
+    Builds the child title used in each child object's image and MODS.
+    Called by: create_parent_child_demo_batch()
+    """
+    title = f'Lincoln staging demo {run_id} book page {item_number}'
     return title
 
 
@@ -114,33 +160,68 @@ def write_image_with_title(image_path: Path, title: str) -> None:
     image.save(image_path, format=OUTPUT_IMAGE_FORMAT, compression='raw')
 
 
-def write_demo_item(output_dir: Path, base_name: str, run_id: str, item_number: int) -> list[Path]:
+def write_image_mods_pair(output_dir: Path, base_name: str, title: str) -> list[Path]:
     """
     Writes one image file and its matching MODS metadata file.
-    Called by: create_demo_batch()
+    Called by: create_simple_demo_batch() and create_parent_child_demo_batch()
     """
     image_path = output_dir / f'{base_name}.{OUTPUT_IMAGE_EXTENSION}'
     mods_path = output_dir / f'{base_name}.mods'
-    title = build_item_title(run_id=run_id, item_number=item_number)
 
     write_image_with_title(image_path=image_path, title=title)
-    mods_path.write_text(build_mods_xml(title=title, resource_type=RESOURCE_TYPE), encoding='utf8')
+    mods_path.write_text(build_mods_xml(title=title, resource_type=IMAGE_RESOURCE_TYPE), encoding='utf8')
 
     written_paths = [image_path, mods_path]
     return written_paths
 
 
-def create_demo_batch(output_dir: Path, run_id: str) -> list[Path]:
+def create_simple_demo_batch(output_dir: Path, run_id: str) -> list[Path]:
     """
-    Creates the staging demo files in the requested output directory.
-    Called by: main()
+    Creates simple staging demo files in the requested output directory.
+    Called by: create_demo_batch()
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     base_names = build_item_base_names(run_id=run_id)
 
     written_paths: list[Path] = []
     for item_number, base_name in enumerate(base_names, start=1):
-        written_paths.extend(write_demo_item(output_dir=output_dir, base_name=base_name, run_id=run_id, item_number=item_number))
+        title = build_item_title(run_id=run_id, item_number=item_number)
+        written_paths.extend(write_image_mods_pair(output_dir=output_dir, base_name=base_name, title=title))
+
+    return written_paths
+
+
+def create_parent_child_demo_batch(output_dir: Path, run_id: str) -> list[Path]:
+    """
+    Creates parent-child staging demo files in the requested output directory.
+    Called by: create_demo_batch()
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    parent_base_name = build_parent_base_name(run_id=run_id)
+    parent_mods_path = output_dir / f'{parent_base_name}.mods'
+    parent_mods_path.write_text(
+        build_mods_xml(title=build_parent_title(run_id=run_id), resource_type=PARENT_RESOURCE_TYPE),
+        encoding='utf8',
+    )
+
+    written_paths: list[Path] = [parent_mods_path]
+    child_base_names = build_child_base_names(parent_base_name=parent_base_name)
+    for item_number, base_name in enumerate(child_base_names, start=1):
+        title = build_child_title(run_id=run_id, item_number=item_number)
+        written_paths.extend(write_image_mods_pair(output_dir=output_dir, base_name=base_name, title=title))
+
+    return written_paths
+
+
+def create_demo_batch(output_dir: Path, run_id: str, batch_type: str) -> list[Path]:
+    """
+    Creates the requested staging demo files in the requested output directory.
+    Called by: main()
+    """
+    if batch_type == PARENT_CHILD_BATCH_TYPE:
+        written_paths = create_parent_child_demo_batch(output_dir=output_dir, run_id=run_id)
+    else:
+        written_paths = create_simple_demo_batch(output_dir=output_dir, run_id=run_id)
 
     return written_paths
 
@@ -152,7 +233,7 @@ def main() -> None:
     """
     args = parse_args()
     run_id = build_run_id()
-    written_paths = create_demo_batch(output_dir=args.output_dir, run_id=run_id)
+    written_paths = create_demo_batch(output_dir=args.output_dir, run_id=run_id, batch_type=args.type)
 
     log.info('created %s staging demo files in %s', len(written_paths), args.output_dir)
     for path in written_paths:

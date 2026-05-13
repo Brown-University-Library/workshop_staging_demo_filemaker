@@ -1,21 +1,21 @@
 # BDR Workshop Staging Demo Script
 
-Creates a small batch of files for demonstrating the BDR Workshop staging upload flow.
+Creates small batches of files for demonstrating the BDR Workshop staging upload flow.
 
-Each run writes two independent demo objects into the requested output directory. Every object has:
+The script supports two batch types:
 
-- one TIFF generated from `lib/lincoln_25k.tif` with the MODS title displayed in the image
-- one matching `.mods` metadata file
-- dash-separated base filenames with a shared timestamp so repeated demos do not reuse the same filenames
-- the same timestamp in each MODS title and image annotation
-- no underscores, so the Workshop treats each file pair as a simple object rather than a parent/child object
+- `simple`: two independent image objects. Each object has one TIFF generated from `lib/lincoln_25k.tif` and one matching `.mods` metadata file.
+- `parent-child`: one parent book `.mods` file and two child image objects. Each child has one TIFF generated from `lib/lincoln_25k.tif` and one matching `.mods` metadata file.
 
-The generated MODS files include the title and `images` resource type required by the Workshop staging validator.
+Generated files include a shared timestamp in the filenames, MODS titles, and image annotations so repeated demos do not reuse the same filenames. Simple-object filenames use dashes and no underscores. Parent-child child filenames use the Workshop convention of exactly one underscore plus a numeric child order.
+
+The generated MODS files include the title and resource type required by the Workshop staging validator.
 
 ## Usage
 
 ```bash
-uv run ./main.py --output-dir /path/to/demo_batch
+uv run ./main.py --output-dir /path/to/demo_batch --type simple
+uv run ./main.py --output-dir /path/to/demo_batch --type parent-child
 ```
 
 Upload all generated `.tif` and `.mods` files together through the Workshop staging URL endpoint.
