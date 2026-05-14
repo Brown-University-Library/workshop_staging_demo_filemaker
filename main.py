@@ -17,7 +17,7 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SOURCE_IMAGE_PATH = SCRIPT_DIR / 'lib' / 'lincoln_25k.tif'
+SOURCE_IMAGE_PATH = SCRIPT_DIR / 'lib' / 'lincoln_1200px_tall_under_25k.tif'
 OUTPUT_IMAGE_EXTENSION = 'tif'
 OUTPUT_IMAGE_FORMAT = 'TIFF'
 DEMO_ITEM_COUNT = 2
@@ -135,6 +135,15 @@ def build_child_alt_text(run_id: str, item_number: int) -> str:
     return alt_text
 
 
+def build_abstract(title: str) -> str:
+    """
+    Builds an abstract for a generated MODS record.
+    Called by: build_mods_xml()
+    """
+    abstract = f'This is the abstract for {title}.'
+    return abstract
+
+
 def build_mods_xml(title: str, resource_type: str, alt_text: str | None) -> str:
     """
     Builds minimal MODS XML accepted by the BDR Workshop staging validator.
@@ -142,6 +151,7 @@ def build_mods_xml(title: str, resource_type: str, alt_text: str | None) -> str:
     """
     escaped_title = escape(title)
     escaped_resource_type = escape(resource_type)
+    escaped_abstract = escape(build_abstract(title))
     note_xml = ''
     if alt_text is not None:
         escaped_alt_text = escape(alt_text[:249])
@@ -151,6 +161,7 @@ def build_mods_xml(title: str, resource_type: str, alt_text: str | None) -> str:
   <mods:title>{escaped_title}</mods:title>
 </mods:titleInfo>
 <mods:typeOfResource authority="primo">{escaped_resource_type}</mods:typeOfResource>
+<mods:abstract>{escaped_abstract}</mods:abstract>
 {note_xml}</mods:mods>
 '''
     return xml
